@@ -6,6 +6,8 @@ def get_forum_topic_id(message) -> Optional[int]:
     if reply is None or not getattr(reply, "forum_topic", False):
         return None
 
+    # General is treated as topic id 1 by Telegram clients; store as no-topic
+    # so existing send paths (no reply_to) keep landing in General/main chat.
     topic_id = (
         getattr(reply, "reply_to_top_id", None)
         or getattr(reply, "reply_to_msg_id", None)

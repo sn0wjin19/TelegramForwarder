@@ -100,10 +100,13 @@ async def send_album_with_video_thumbnails(
             finally:
                 cleanup_video_kwargs(video_kwargs)
 
+        request_kwargs = {}
+        if reply_to_param is not None:
+            request_kwargs["reply_to"] = reply_to_param
         request = functions.messages.SendMultiMediaRequest(
             input_entity,
             multi_media=media_items,
-            reply_to=reply_to_param,
+            **request_kwargs,
         )
         result = await client(request)
         random_ids = [media.random_id for media in media_items]

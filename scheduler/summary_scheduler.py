@@ -9,6 +9,7 @@ from telethon import TelegramClient, errors
 from ai import get_ai_provider
 import traceback
 from utils.constants import DEFAULT_TIMEZONE,DEFAULT_AI_MODEL,DEFAULT_SUMMARY_PROMPT
+from utils.topics import topic_send_kwargs
 
 logger = logging.getLogger(__name__)
 
@@ -259,13 +260,15 @@ class SummaryScheduler:
                                     current_message = await self.bot_client.send_message(
                                         target_chat_id,
                                         message_to_send,
-                                        parse_mode='markdown'
+                                        parse_mode='markdown',
+                                        **topic_send_kwargs(rule.target_topic_id),
                                     )
                                 else:
                                     # Fallback to plain text
                                     current_message = await self.bot_client.send_message(
                                         target_chat_id,
-                                        message_to_send
+                                        message_to_send,
+                                        **topic_send_kwargs(rule.target_topic_id),
                                     )
                                 break  # Success, exit retry loop
 
