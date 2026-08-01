@@ -19,6 +19,7 @@ import models.models as models
 from utils.auto_delete import respond_and_delete,reply_and_delete,async_delete_user_message
 from utils.common import get_bot_client
 from handlers.button.settings_manager import create_settings_text, create_buttons
+from utils.topics import get_target_topic_id
 
 logger = logging.getLogger(__name__)
 
@@ -140,10 +141,16 @@ async def handle_bind_command(event, client, parts):
             if not target_chat_db.current_add_id:
                 target_chat_db.current_add_id = str(source_chat_entity.id)
 
+            target_topic_id = get_target_topic_id(
+                event.message,
+                explicit_target=target_chat_input is not None,
+            )
+
             # 创建转发规则
             rule = ForwardRule(
                 source_chat_id=source_chat_db.id,
-                target_chat_id=target_chat_db.id
+                target_chat_id=target_chat_db.id,
+                target_topic_id=target_topic_id,
             )
             
             # 如果是绑定自己，则默认使用白名单模式
@@ -154,22 +161,45 @@ async def handle_bind_command(event, client, parts):
             session.add(rule)
             session.commit()
 
+            target_location = (
+                f"话题 ID: {target_topic_id}"
+                if target_topic_id is not None
+                else "General/主聊天"
+            )
+
             await async_delete_user_message(event.client, event.message.chat_id, event.message.id, 0)
             await reply_and_delete(event,
                 f'已设置转发规则:\n'
                 f'源聊天: {source_chat_db.name} ({source_chat_db.telegram_chat_id})\n'
                 f'目标聊天: {target_chat_db.name} ({target_chat_db.telegram_chat_id})\n'
+                f'目标位置: {target_location}\n'
                 f'请使用 /add 或 /add_regex 添加关键字',
                 buttons=[Button.inline("⚙️ 打开设置", f"rule_settings:{rule.id}")]
             )
 
         except IntegrityError:
             session.rollback()
+            existing_rule = session.query(ForwardRule).filter(
+                ForwardRule.source_chat_id == source_chat_db.id,
+                ForwardRule.target_chat_id == target_chat_db.id,
+            ).first()
+            existing_topic = (
+                f"话题 ID: {existing_rule.target_topic_id}"
+                if existing_rule and existing_rule.target_topic_id is not None
+                else "General/主聊天"
+            )
+            rule_hint = (
+                f"规则 ID: {existing_rule.id}（当前目标位置: {existing_topic}）\n"
+                f"如需改绑话题，请先 /delete_rule {existing_rule.id}，再在新话题中重新 /bind\n"
+                if existing_rule
+                else ""
+            )
             await async_delete_user_message(event.client, event.message.chat_id, event.message.id, 0)
             await reply_and_delete(event,
                 f'已存在相同的转发规则:\n'
                 f'源聊天: {source_chat_db.name}\n'
                 f'目标聊天: {target_chat_db.name}\n'
+                f'{rule_hint}'
                 f'如需修改请使用 /settings 命令'
             )
             return
@@ -1669,7 +1699,8 @@ async def handle_copy_rule_command(event, command):
         inspector = inspect(ForwardRule)
         for column in inspector.columns:
             column_name = column.key
-            if column_name not in ['id', 'source_chat_id', 'target_chat_id', 'source_chat', 'target_chat',
+            if column_name not in ['id', 'source_chat_id', 'target_chat_id', 'target_topic_id',
+                                      'source_chat', 'target_chat',
                                       'keywords', 'replace_rules', 'media_types']:
                 # 获取源规则的值并设置到目标规则
                 value = getattr(source_rule, column_name)

@@ -445,12 +445,17 @@ PUSH_SETTINGS = {
 
 async def create_settings_text(rule):
     """创建设置信息文本"""
-    text = (
-        "📋 管理转发规则\n\n"
-        f"规则ID: `{rule.id}`\n" 
-        f"{rule.source_chat.name} --> {rule.target_chat.name}"
+    target_location = (
+        f"目标话题 ID: `{rule.target_topic_id}`"
+        if rule.target_topic_id is not None
+        else "目标位置: General/主聊天"
     )
-    return text
+    return (
+        "📋 管理转发规则\n\n"
+        f"规则ID: `{rule.id}`\n"
+        f"{rule.source_chat.name} --> {rule.target_chat.name}\n"
+        f"{target_location}"
+    )
 
 async def create_buttons(rule):
     """创建规则设置按钮"""

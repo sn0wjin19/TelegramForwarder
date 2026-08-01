@@ -3,6 +3,7 @@ import os
 from filters.base_filter import BaseFilter
 from enums.enums import PreviewMode
 from telethon.errors import FloodWaitError
+from utils.topics import topic_send_kwargs
 from utils.video_thumbnail import (
     build_send_file_video_kwargs,
     cleanup_video_kwargs,
@@ -177,6 +178,7 @@ class SenderFilter(BaseFilter):
                         files,
                         caption=caption_text,
                         parse_mode=parse_mode,
+                        **topic_send_kwargs(rule.target_topic_id),
                     )
                     logger.info('媒体组包含视频，已作为相册发送并为每个视频绑定独立缩略图')
                 else:
@@ -187,7 +189,8 @@ class SenderFilter(BaseFilter):
                         caption=caption_text,
                         parse_mode=parse_mode,
                         buttons=context.buttons,
-                        link_preview=link_preview
+                        link_preview=link_preview,
+                        **topic_send_kwargs(rule.target_topic_id),
                     )
                 # 保存发送的消息到上下文
                 if isinstance(sent_messages, list):
@@ -237,7 +240,8 @@ class SenderFilter(BaseFilter):
                 text_to_send,
                 parse_mode=parse_mode,
                 link_preview=True,
-                buttons=context.buttons
+                buttons=context.buttons,
+                **topic_send_kwargs(rule.target_topic_id),
             )
             logger.info(f'媒体文件超过大小限制，仅转发文本')
             return
@@ -268,7 +272,8 @@ class SenderFilter(BaseFilter):
                         PreviewMode.OFF: False,
                         PreviewMode.FOLLOW: context.event.message.media is not None
                     }[rule.is_preview],
-                    **video_kwargs
+                    **video_kwargs,
+                    **topic_send_kwargs(rule.target_topic_id),
                 )
                 logger.info(f'媒体消息已发送')
             except Exception as e:
@@ -310,6 +315,7 @@ class SenderFilter(BaseFilter):
             str(message_text),
             parse_mode=parse_mode,
             link_preview=link_preview,
-            buttons=context.buttons
+            buttons=context.buttons,
+            **topic_send_kwargs(rule.target_topic_id),
         )
-        logger.info(f'{"带预览的" if link_preview else "无预览的"}文本消息已发送') 
+        logger.info(f'{"带预览的" if link_preview else "无预览的"}文本消息已发送')

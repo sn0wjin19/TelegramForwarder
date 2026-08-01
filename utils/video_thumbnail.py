@@ -44,10 +44,15 @@ def cleanup_video_kwargs(kwargs: dict) -> None:
         logger.warning("删除视频缩略图失败 %s: %s", thumb_path, e)
 
 
-async def send_album_with_video_thumbnails(client, entity, files, caption=None, parse_mode=None):
+async def send_album_with_video_thumbnails(
+    client, entity, files, caption=None, parse_mode=None, reply_to=None
+):
     """Send an album while binding generated thumbnails to every video item."""
     input_entity = await client.get_input_entity(entity)
     sent_messages = []
+    reply_to_param = None
+    if reply_to is not None:
+        reply_to_param = types.InputReplyToMessage(reply_to_msg_id=reply_to)
 
     for chunk_start in range(0, len(files), 10):
         media_items = []
@@ -95,9 +100,13 @@ async def send_album_with_video_thumbnails(client, entity, files, caption=None, 
             finally:
                 cleanup_video_kwargs(video_kwargs)
 
+        request_kwargs = {}
+        if reply_to_param is not None:
+            request_kwargs["reply_to"] = reply_to_param
         request = functions.messages.SendMultiMediaRequest(
             input_entity,
             multi_media=media_items,
+            **request_kwargs,
         )
         result = await client(request)
         random_ids = [media.random_id for media in media_items]

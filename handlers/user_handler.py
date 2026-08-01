@@ -2,10 +2,36 @@ from models.models import ForwardMode
 import re
 import logging
 import asyncio
+from typing import Optional
+from telethon import functions
 from utils.common import check_keywords, get_sender_info
 
 
 logger = logging.getLogger(__name__)
+
+
+async def _forward_messages(
+    client,
+    target_chat_id: int,
+    message_ids: list,
+    source_chat_id: int,
+    target_topic_id: Optional[int],
+):
+    if target_topic_id is None:
+        return await client.forward_messages(
+            target_chat_id,
+            message_ids,
+            source_chat_id,
+        )
+
+    request = functions.messages.ForwardMessagesRequest(
+        from_peer=await client.get_input_entity(source_chat_id),
+        id=message_ids,
+        to_peer=await client.get_input_entity(target_chat_id),
+        top_msg_id=target_topic_id,
+    )
+    return await client(request)
+
 
 async def process_forward_rule(client, event, chat_id, rule):
     """处理转发规则（用户模式）"""
@@ -62,23 +88,27 @@ async def process_forward_rule(client, event, chat_id, rule):
                 messages.sort()
                 
                 # 一次性转发所有消息
-                await client.forward_messages(
-                    target_chat_id,
-                    messages,
-                    event.chat_id
+                await _forward_messages(
+                    client=client,
+                    target_chat_id=target_chat_id,
+                    message_ids=messages,
+                    source_chat_id=event.chat_id,
+                    target_topic_id=rule.target_topic_id,
                 )
                 logger.info(f'[用户] 已转发 {len(messages)} 条媒体组消息到: {target_chat.name} ({target_chat_id})')
                 
             else:
                 # 处理单条消息
-                await client.forward_messages(
-                    target_chat_id,
-                    event.message.id,
-                    event.chat_id
+                await _forward_messages(
+                    client=client,
+                    target_chat_id=target_chat_id,
+                    message_ids=[event.message.id],
+                    source_chat_id=event.chat_id,
+                    target_topic_id=rule.target_topic_id,
                 )
                 logger.info(f'[用户] 消息已转发到: {target_chat.name} ({target_chat_id})')
                 
                 
         except Exception as e:
             logger.error(f'转发消息时出错: {str(e)}')
-            logger.exception(e) 
+            logger.exception(e)
