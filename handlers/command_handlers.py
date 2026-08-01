@@ -19,6 +19,7 @@ import models.models as models
 from utils.auto_delete import respond_and_delete,reply_and_delete,async_delete_user_message
 from utils.common import get_bot_client
 from handlers.button.settings_manager import create_settings_text, create_buttons
+from utils.topics import get_target_topic_id
 
 logger = logging.getLogger(__name__)
 
@@ -140,10 +141,16 @@ async def handle_bind_command(event, client, parts):
             if not target_chat_db.current_add_id:
                 target_chat_db.current_add_id = str(source_chat_entity.id)
 
+            target_topic_id = get_target_topic_id(
+                event.message,
+                explicit_target=target_chat_input is not None,
+            )
+
             # 创建转发规则
             rule = ForwardRule(
                 source_chat_id=source_chat_db.id,
-                target_chat_id=target_chat_db.id
+                target_chat_id=target_chat_db.id,
+                target_topic_id=target_topic_id,
             )
             
             # 如果是绑定自己，则默认使用白名单模式
@@ -154,11 +161,18 @@ async def handle_bind_command(event, client, parts):
             session.add(rule)
             session.commit()
 
+            target_location = (
+                f"话题 ID: {target_topic_id}"
+                if target_topic_id is not None
+                else "General/主聊天"
+            )
+
             await async_delete_user_message(event.client, event.message.chat_id, event.message.id, 0)
             await reply_and_delete(event,
                 f'已设置转发规则:\n'
                 f'源聊天: {source_chat_db.name} ({source_chat_db.telegram_chat_id})\n'
                 f'目标聊天: {target_chat_db.name} ({target_chat_db.telegram_chat_id})\n'
+                f'目标位置: {target_location}\n'
                 f'请使用 /add 或 /add_regex 添加关键字',
                 buttons=[Button.inline("⚙️ 打开设置", f"rule_settings:{rule.id}")]
             )
