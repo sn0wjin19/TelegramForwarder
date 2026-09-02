@@ -3,6 +3,7 @@ import os
 from filters.base_filter import BaseFilter
 from enums.enums import PreviewMode
 from telethon.errors import FloodWaitError
+from utils.auto91porn import clean_auto91porn_caption
 from utils.topics import topic_send_kwargs
 from utils.video_thumbnail import (
     build_send_file_video_kwargs,
@@ -74,6 +75,15 @@ class SenderFilter(BaseFilter):
         
         # 设置消息格式
         parse_mode = rule.message_mode.value  # 使用枚举的值（字符串）
+        cleanup_rule_ids = {
+            value.strip()
+            for value in os.getenv('AUTO91PORN_CLEANUP_RULE_IDS', '').split(',')
+        }
+        if str(rule.id) in cleanup_rule_ids:
+            context.message_text = clean_auto91porn_caption(context.message_text)
+            context.buttons = None
+            parse_mode = None  # 清理后的标题按纯文本发送，避免再次解析格式标记
+            logger.info('已清理 auto91Porn 文案和广告按钮，规则 ID: %s', rule.id)
         logger.info(f'使用消息格式: {parse_mode}')
         
         try:
