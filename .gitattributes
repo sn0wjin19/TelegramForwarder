@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Shell entrypoints must remain executable by Linux Bash after Windows checkouts.
+*.sh text eol=lf

@@ -35,6 +35,7 @@ Telegram 转发器是一个强大的消息转发工具，只需要你的账号�
   - [2️⃣ 配置环境](#2️⃣-配置环境)
   - [3️⃣ 启动服务](#3️⃣-启动服务)
   - [4️⃣ 更新](#4️⃣-更新)
+  - [临时下载目录自动清理](#临时下载目录自动清理)
 - [📚 使用指南](#-使用指南)
   - [🌟 基础使用示例](#-基础使用示例)
   - [🔧 特殊使用场景示例](#-特殊使用场景示例)
@@ -84,25 +85,29 @@ Telegram 转发器是一个强大的消息转发工具，只需要你的账号�
 
 ### 2️⃣ 配置环境
 
-新建文件夹
-```bash
-mkdir ./TelegramForwarder && cd ./TelegramForwarder
-```
-下载仓库的 [**docker-compose.yml**](https://github.com/Heavrnl/TelegramForwarder/blob/main/docker-compose.yml) 到目录下
+克隆本 fork，保留 Compose 和 `scripts` 目录的相对位置：
 
-接着下载或复制仓库的 **[.env.example](./.env.example)** 文件，填入必填项，然后重命名为`.env`
 ```bash
-wget https://raw.githubusercontent.com/Heavrnl/TelegramForwarder/refs/heads/main/.env.example -O .env
+git clone https://github.com/sn0wjin19/TelegramForwarder.git
+cd TelegramForwarder
+cp .env.example .env
+mkdir -p db logs sessions temp ufb/config config rss/data rss/media
 ```
 
+编辑 `.env`，填入必填项。已有部署请保留原来的 `.env`，不要覆盖。
 
+[docker-compose.yml](./docker-compose.yml) 会自动只读挂载
+[清理脚本](./scripts/temp-cleanup-entrypoint.sh)，所以不能再只下载 Compose 单个文件。
+默认 Compose 仍使用上游发布的镜像；清理脚本通过挂载生效，不依赖重新构建镜像。
+若使用 NAS 定制镜像或其他自定义 Compose，请保留自己的 `image` 和数据目录，
+合入这里的 `entrypoint`、`command`、`environment` 及脚本挂载配置。
 
 ### 3️⃣ 启动服务
 
 首次运行（需要验证）：
 
 ```bash
-docker-compose run -it telegram-forwarder
+docker compose run --rm -it telegram-forwarder
 ```
 CTRL+C 退出容器
 
@@ -110,20 +115,55 @@ CTRL+C 退出容器
 
 后台运行：
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 ### 4️⃣ 更新
-注意：docker-compose运行不需要拉取仓库源码，除非你打算自己build，否则只需要在项目目录执行以下命令即可更新。
+
+在部署目录更新仓库和镜像，再重建容器。这样会同时加载最新版清理脚本，
+不需要额外安装 cron 或设置 NAS 计划任务：
+
 ```bash
-docker-compose down
+git pull --ff-only
+docker compose pull
+docker compose up -d --force-recreate
 ```
+
+只执行 `docker compose pull` 不会更新仓库中的脚本。这里的自动清理随容器启动，
+不是 GitHub push 后自动部署到 NAS。使用自定义 Compose 时，请沿用对应的 `-f` 参数；
+本地构建的定制镜像请沿用原来的构建流程，而不是拉取上游镜像。
+
+### 临时下载目录自动清理
+
+默认启动时检查一次，之后每小时检查一次 `/app/temp`（宿主机 `./temp`）：
+
+- 只删除内容修改时间和状态变更时间都超过 24 小时的普通文件。
+- 跳过容器内进程正在打开的文件、软链接和跨文件系统的目录。
+- 删除前再次核对文件标识、大小及时间，降低并发下载误删风险。
+- 不处理数据库、session、配置、日志或 RSS 持久化目录。
+
+这是过期缓存清理，不是严格的磁盘容量上限。进程检查是保守保护，不是与转发任务共享的原子锁；
+请不要把保留时间调得过短。删除的缓存不会另做备份，需要时须重新下载。
+
+可在 `.env` 中调整以下两个正整数秒数，修改后重新执行 `docker compose up -d --force-recreate`：
+
+```dotenv
+TEMP_CLEANUP_RETENTION_SECONDS=86400
+TEMP_CLEANUP_INTERVAL_SECONDS=3600
+```
+
+默认 Compose 会将它们注入 Bash 的容器环境；自定义 Compose 也需要保留对应的 `environment` 映射。
+脚本把主程序通过 `exec` 保持为 PID 1，清理进程随容器一起停止或重启。
+
+查看清理日志，或只预览候选文件数量而不删除：
+
 ```bash
-docker-compose pull
+docker compose logs --tail=100 telegram-forwarder
+docker compose exec telegram-forwarder bash /app/scripts/temp-cleanup-entrypoint.sh --dry-run
 ```
-```bash
-docker-compose up -d
-```
+
+清理日志以 `[temp-cleanup]` 开头，只记录数量、字节数、跳过数和错误数，不记录文件名。
+
 ## 📚 使用指南
 
 ### 🌟 基础使用示例

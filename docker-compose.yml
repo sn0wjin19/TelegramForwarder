@@ -6,7 +6,14 @@ services:
     # ports:
     #   - 9804:8000
     restart: unless-stopped
+    # 仓库脚本随容器启动，清理过期下载缓存后继续运行主程序。
+    entrypoint: ["/bin/bash", "/app/scripts/temp-cleanup-entrypoint.sh"]
+    command: ["python", "main.py"]
+    environment:
+      TEMP_CLEANUP_RETENTION_SECONDS: "${TEMP_CLEANUP_RETENTION_SECONDS:-86400}"
+      TEMP_CLEANUP_INTERVAL_SECONDS: "${TEMP_CLEANUP_INTERVAL_SECONDS:-3600}"
     volumes:
+      - ./scripts/temp-cleanup-entrypoint.sh:/app/scripts/temp-cleanup-entrypoint.sh:ro
       - ./db:/app/db
       - ./.env:/app/.env
       - ./logs:/app/logs
