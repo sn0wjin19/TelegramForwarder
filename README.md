@@ -36,6 +36,7 @@ Telegram 转发器是一个强大的消息转发工具，只需要你的账号�
   - [3️⃣ 启动服务](#3️⃣-启动服务)
   - [4️⃣ 更新](#4️⃣-更新)
   - [临时下载目录自动清理](#临时下载目录自动清理)
+  - [auto91Porn 文案清理](#auto91porn-文案清理)
 - [📚 使用指南](#-使用指南)
   - [🌟 基础使用示例](#-基础使用示例)
   - [🔧 特殊使用场景示例](#-特殊使用场景示例)
@@ -163,6 +164,27 @@ docker compose exec telegram-forwarder bash /app/scripts/temp-cleanup-entrypoint
 ```
 
 清理日志以 `[temp-cleanup]` 开头，只记录数量、字节数、跳过数和错误数，不记录文件名。
+
+### auto91Porn 文案清理
+
+在 `.env` 中设置 `AUTO91PORN_CLEANUP_RULE_IDS=15` 可为指定机器人转发规则启用清理。
+`15` 是规则 ID 示例，多个 ID 用逗号分隔；留空关闭，不影响其他规则或历史消息。
+
+新消息排版为「🎬 加粗标题」和独立一行的「👤 作者 · #作者标签」。保留标题原链接、
+作者原链接或可点击标签及补充说明，删除推广、日期、收藏数、关键词和广告按钮。
+
+此功能属于本 fork 的 Python 代码，默认 Compose 的上游镜像不包含这些修改。
+在新主机部署时，先从本 fork 构建镜像：
+
+```bash
+docker build -t telegramforwarder:local .
+```
+
+将所用 Compose 的 `image` 改为 `telegramforwarder:local`，然后执行
+`docker compose up -d --pull never`（自定义文件沿用对应的 `-f` 参数）。
+后续代码更新也需要重新构建镜像，不能只拉取上游镜像。
+迁移时保留原数据库、`.env`、`sessions` 及其他持久化配置，确保清理规则 ID 与数据库一致；
+切换前停止旧实例，避免两台主机同时使用同一 Telegram session。
 
 ## 📚 使用指南
 

@@ -1,18 +1,48 @@
 import re
+from html import escape
+
+from telethon.extensions import markdown
+
+
+MARKDOWN_LINK = re.compile(r"\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\(([^\n)]*)\)")
+
+
+def _linked_label(label: str, url: str | None) -> str:
+    label = escape(label)
+    if url and re.match(r"^https?://[^\s]+$", url, re.IGNORECASE):
+        return f'<a href="{escape(url, quote=True)}">{label}</a>'
+    return label
 
 
 def clean_auto91porn_caption(text: str) -> str:
-    """Keep the title/description, removing auto91Porn's promotion and metadata."""
-    # Telegram's source entities can serialize as **title[**](url).
-    # Unwrap links before stripping markers, then send the result as plain text.
-    text = re.sub(r"\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\([^\n)]*\)", r"\1", text)
-    text = text.replace("**", "").replace("__", "")
-    lines = []
+    """Return safe Telegram HTML with a linked title and author, minus ads."""
+    title = ''
+    author = ''
+    description = []
     for line in text.splitlines():
-        line = line.strip()
-        if re.match(r"^(?:🔥\ufe0f?\s*)*更多视频\s*[:：]", line):
+        # Extract URLs first: formatting markers must never alter URL queries.
+        # Older source entities can serialize as **title[**](url).
+        link = MARKDOWN_LINK.search(line)
+        url = link.group(2) if link else None
+        plain, _ = markdown.parse(MARKDOWN_LINK.sub(r'\1', line))
+        plain = plain.replace('**', '').strip()
+        if not plain or re.match(r"^(?:🔥\ufe0f?\s*)*更多视频\s*[:：]", plain):
             continue
-        if re.match(r"^(?:作者|日期|收藏数|关键字|关键词)\s*[:：]", line):
+        if re.match(r"^(?:日期|收藏数|关键字|关键词)\s*[:：]", plain):
             continue
-        lines.append(line)
-    return "\n".join(lines).strip()
+        author_match = re.match(r"^作者\s*[:：]\s*(.*)", plain)
+        if author_match:
+            if author_match.group(1):
+                author = _linked_label(author_match.group(1), url)
+        elif not title:
+            label = re.sub(r'^标题\s*[:：]\s*', '', plain)
+            title = _linked_label(label, url)
+        else:
+            description.append(escape(plain))
+
+    sections = [f'🎬 <b>{title}</b>'] if title else []
+    if description:
+        sections.append('\n'.join(description))
+    if author:
+        sections.append(f'👤 作者 · {author}')
+    return '\n\n'.join(sections)

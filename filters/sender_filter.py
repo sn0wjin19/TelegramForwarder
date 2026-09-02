@@ -82,7 +82,7 @@ class SenderFilter(BaseFilter):
         if str(rule.id) in cleanup_rule_ids:
             context.message_text = clean_auto91porn_caption(context.message_text)
             context.buttons = None
-            parse_mode = None  # 清理后的标题按纯文本发送，避免再次解析格式标记
+            parse_mode = 'html'  # 保留标题/作者链接，避免原消息的 Markdown 嵌套标记残留
             logger.info('已清理 auto91Porn 文案和广告按钮，规则 ID: %s', rule.id)
         logger.info(f'使用消息格式: {parse_mode}')
         
